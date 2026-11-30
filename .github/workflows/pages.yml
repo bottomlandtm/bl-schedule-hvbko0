@@ -11,15 +11,13 @@ permissions:
   id-token: write
   actions: read
 
+# Do not cancel an in-progress deploy; a later push queues behind it.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -43,6 +41,18 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # deploy-pages lists artifacts when it starts. In the same job as the
+  # upload, that list is often still empty (actions/deploy-pages#451),
+  # which emails "Run failed: Deploy Pages" even though the site later
+  # updates. A later job runs after the upload job has finished.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
